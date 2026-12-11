@@ -20,6 +20,16 @@ English | [简体中文](README-zh_CN.md)
 | Linux arm64 gnu   | ✓      | ✓      | ✓      |
 | Linux loongarch64 | ✓      | ✓      | ✓      |
 
+### OpenHarmony ARM64
+
+Use `require('node-screenshots')` in an OpenHarmony build of Node.js or in the Electron main process. The OpenHarmony backend supports monitor enumeration and synchronous and asynchronous screen capture. Window enumeration returns an empty array.
+
+The host app needs screen capture permission for direct display snapshots. The available permission depends on the system API level. Electron apps declare and request permission in their OpenHarmony host app.
+
+To build from source, install the OpenHarmony native SDK and the Rust `aarch64-unknown-linux-ohos` target, set `OHOS_SDK_PATH` to the SDK root containing the `native` directory, and run `yarn build --target aarch64-unknown-linux-ohos`.
+
+On Windows, run `./scripts/build-ohos-windows.ps1` from PowerShell. The script supplies the SDK's `clang.exe` linker and sysroot to the same Yarn build command.
+
 ## Example
 
 ### Monitor

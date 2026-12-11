@@ -22,6 +22,16 @@
 | Linux arm64 gnu   | ✓      | ✓      | ✓      |
 | Linux loongarch64 | ✓      | ✓      | ✓      |
 
+### OpenHarmony ARM64
+
+在 OpenHarmony 版 Node.js 或 Electron 主进程中使用 `require('node-screenshots')`。OHOS 后端支持显示器枚举、同步和异步屏幕截图。窗口枚举返回空数组。
+
+直接截取屏幕需要宿主应用获得屏幕捕获权限，可用权限取决于系统 API 级别。Electron 应用在其 OpenHarmony 宿主应用中声明并申请权限。
+
+从源码构建时，安装 OpenHarmony Native SDK 和 Rust 的 `aarch64-unknown-linux-ohos` 目标，将 `OHOS_SDK_PATH` 指向包含 `native` 目录的 SDK 根目录，再运行 `yarn build --target aarch64-unknown-linux-ohos`。
+
+在 Windows 上，从 PowerShell 执行 `.\scripts\build-ohos-windows.ps1`。脚本会为原有 Yarn 构建命令配置 SDK 的 `clang.exe` 链接器和 sysroot。
+
 ## 示例
 
 ### Monitor

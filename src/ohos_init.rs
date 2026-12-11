@@ -1,173 +1,133 @@
-//! OHOS-specific initialiser — libelectron.so namespace fix + dlopen override.
-//!
-//! On OHOS the dynamic linker uses namespace isolation: dlopen("libelectron.so")
-//! fails from inside our .node because the app lib dir is not on the default
-//! search path. The C shim then falls back to dlsym(RTLD_DEFAULT, "napi_*"),
-//! which finds libace_napi.z.so (ArkTS) instead of Electron's V8 napi → crash.
-//!
-//! Fix:
-//! 1. .init_array constructor finds libelectron.so via /proc/self/maps and
-//!    loads it with its full absolute path before any napi_* call happens.
-//! 2. Local dlopen override intercepts the shim's dlopen("libelectron.so") and
-//!    returns the pre-loaded handle. -Bsymbolic-functions makes all dlopen
-//!    calls within our .so go directly to this override (no PLT).
+//! Resolve Node-API against the Node.js or Electron runtime on OHOS.
 
-use std::ffi::{CStr, CString};
-use std::io::Write;
-use std::os::raw::{c_char, c_int, c_void};
+use std::ffi::{c_char, c_int, c_void, CStr, CString, OsStr};
+use std::os::unix::ffi::OsStrExt;
+use std::path::Path;
+use std::ptr::null_mut;
 use std::sync::OnceLock;
 
+const RTLD_LAZY: c_int = 1;
+const NODE_API_VERSION: i32 = 8;
+
+#[repr(C)]
+struct DlInfo {
+  filename: *const c_char,
+  base: *mut c_void,
+  symbol: *const c_char,
+  address: *mut c_void,
+}
+
 extern "C" {
-  fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
-  fn dlerror() -> *mut c_char;
+  fn dlopen(filename: *const c_char, flags: c_int) -> *mut c_void;
+  fn dlclose(handle: *mut c_void) -> c_int;
+  fn dladdr(address: *const c_void, info: *mut DlInfo) -> c_int;
+  fn __real_dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
 }
 
-const RTLD_LAZY: c_int = 0x1;
-const RTLD_GLOBAL: c_int = 0x100;
-const RTLD_NOLOAD: c_int = 0x4;
-/// RTLD_DEFAULT: search the global symbol table (NULL handle on POSIX).
-const RTLD_DEFAULT: *mut c_void = std::ptr::null_mut();
+#[derive(Clone, Copy)]
+struct NodeRuntime {
+  // Retain the dlopen reference while napi-rs holds pointers into this image.
+  handle: usize,
+  base: usize,
+}
 
-static ELECTRON_HANDLE: OnceLock<usize> = OnceLock::new();
-static REAL_DLOPEN: OnceLock<usize> = OnceLock::new();
+static NODE_RUNTIME: OnceLock<Option<NodeRuntime>> = OnceLock::new();
 
-// ── .init_array constructor ────────────────────────────────────────────────
+fn is_runtime_library(path: &Path) -> bool {
+  path.file_name().is_some_and(|name| {
+    let name = name.as_bytes();
+    matches!(name, b"libelectron.so" | b"libnode.so") || name.starts_with(b"libnode.so.")
+  })
+}
 
-#[used]
-#[link_section = ".init_array"]
-static _OHOS_INIT: extern "C" fn() = ohos_init;
-
-extern "C" fn ohos_init() {
-  // Write diagnostics to a file only when NSCR_DEBUG is set — eprintln! does not reach hilog on OHOS.
-  let mut log = if std::env::var_os("NSCR_DEBUG").is_some() {
-    std::fs::OpenOptions::new()
-      .create(true)
-      .append(true)
-      .open("/data/storage/el1/base/nscr.log")
-      .ok()
-  } else {
-    None
+fn symbol_info(address: *mut c_void) -> Option<DlInfo> {
+  let mut info = DlInfo {
+    filename: std::ptr::null(),
+    base: null_mut(),
+    symbol: std::ptr::null(),
+    address: null_mut(),
   };
-  macro_rules! L {
-    ($($t:tt)*) => {
-      if let Some(f) = log.as_mut() { let _ = writeln!(f, $($t)*); }
-    };
+  if address.is_null() || unsafe { dladdr(address, &mut info) } == 0 || info.filename.is_null() {
+    return None;
   }
-
-  L!("ohos_init: start");
-
-  unsafe {
-    // ── 1. Get the real system dlopen ─────────────────────────────────────
-    // Our dlopen override is marked "local" in the version script, so it is
-    // NOT in .dynsym. dlsym(RTLD_DEFAULT, "dlopen") therefore finds the
-    // system libc dlopen, not our override.
-    let real_ptr = dlsym(RTLD_DEFAULT, c"dlopen".as_ptr());
-    L!("ohos_init: real dlopen = {:p}", real_ptr);
-    if real_ptr.is_null() {
-      L!("ohos_init: RTLD_DEFAULT dlopen not found — aborting");
-      return;
-    }
-    let _ = REAL_DLOPEN.set(real_ptr as usize);
-    type DlopenFn = unsafe extern "C" fn(*const c_char, c_int) -> *mut c_void;
-    let real_dlopen: DlopenFn = std::mem::transmute(real_ptr);
-
-    // ── 2. Find libelectron.so full path via /proc/self/maps ──────────────
-    // More reliable than dladdr: works regardless of symlinks or OHOS vnode
-    // aliasing. libelectron.so must already be mapped since Electron is running.
-    let electron_path = find_in_maps("libelectron.so");
-    L!("ohos_init: libelectron.so from maps = {:?}", electron_path);
-
-    // ── 3. Open with full path (bypasses OHOS namespace name lookup) ──────
-    let h = if let Some(ref path) = electron_path {
-      match CString::new(path.as_str()) {
-        Ok(c) => {
-          let h = real_dlopen(c.as_ptr(), RTLD_LAZY | RTLD_GLOBAL);
-          L!("ohos_init: dlopen({}) = {:p}", path, h);
-          if h.is_null() {
-            let err = dlerror();
-            let msg = if err.is_null() {
-              "(no dlerror)".to_owned()
-            } else {
-              CStr::from_ptr(err).to_str().unwrap_or("?").to_owned()
-            };
-            L!("ohos_init: dlopen FAILED: {}", msg);
-          }
-          h
-        }
-        Err(_) => std::ptr::null_mut(),
-      }
-    } else {
-      std::ptr::null_mut()
-    };
-
-    // ── 4. Fallback: RTLD_NOLOAD — retrieve handle of already-loaded lib ──
-    // If the full-path open failed (OHOS namespace blocks even that), try
-    // asking for the already-loaded library by short name with RTLD_NOLOAD.
-    // This succeeds when the library IS loaded in our namespace but cannot be
-    // found by name for a fresh open.
-    let h = if h.is_null() {
-      let h2 = real_dlopen(c"libelectron.so".as_ptr(), RTLD_NOLOAD | RTLD_LAZY);
-      L!("ohos_init: RTLD_NOLOAD fallback = {:p}", h2);
-      h2
-    } else {
-      h
-    };
-
-    if h.is_null() {
-      L!("ohos_init: could not obtain libelectron.so handle — shim will use RTLD_DEFAULT");
-      return;
-    }
-
-    // Verify we got Electron's napi, not libace_napi.z.so.
-    let sym = dlsym(h, c"napi_create_string_utf8".as_ptr());
-    L!("ohos_init: handle={:p} napi_create_string_utf8={:p}", h, sym);
-
-    let _ = ELECTRON_HANDLE.set(h as usize);
-    L!("ohos_init: ELECTRON_HANDLE set OK");
-  }
+  Some(info)
 }
 
-/// Scan /proc/self/maps for the first mapping whose pathname contains `name`.
-/// Returns the full filesystem path (last whitespace-delimited field of the line).
-fn find_in_maps(name: &str) -> Option<String> {
-  let maps = std::fs::read_to_string("/proc/self/maps").ok()?;
-  for line in maps.lines() {
-    if line.contains(name) {
-      let path = line.split_whitespace().last()?;
-      if path.starts_with('/') {
-        return Some(path.to_owned());
-      }
+fn open_runtime(filename: Option<&CStr>) -> Option<NodeRuntime> {
+  let filename = filename.map_or(std::ptr::null(), CStr::as_ptr);
+  let handle = unsafe { dlopen(filename, RTLD_LAZY) };
+  if handle.is_null() {
+    return None;
+  }
+
+  let node_version = unsafe { __real_dlsym(handle, c"napi_get_node_version".as_ptr()) };
+  let create_string = unsafe { __real_dlsym(handle, c"napi_create_string_utf8".as_ptr()) };
+  if let Some(info) = symbol_info(node_version) {
+    let owner = unsafe { CStr::from_ptr(info.filename) };
+    let owner = Path::new(OsStr::from_bytes(owner.to_bytes()));
+    let is_main_executable = || {
+      std::fs::canonicalize(owner)
+        .ok()
+        .is_some_and(|owner| std::env::current_exe().is_ok_and(|exe| exe == owner))
+    };
+    if (is_runtime_library(owner) || is_main_executable())
+      && symbol_info(create_string).is_some_and(|symbol| symbol.base == info.base)
+    {
+      return Some(NodeRuntime {
+        handle: handle as usize,
+        base: info.base as usize,
+      });
     }
   }
+
+  unsafe { dlclose(handle) };
   None
 }
 
-// ── dlopen override ────────────────────────────────────────────────────────
-// Marked "local" in scripts/ohos_napi.map → not in .dynsym.
-// -Bsymbolic-functions makes all dlopen() calls from within this .so (including
-// the statically-linked shim) resolve directly here without PLT interposition.
-#[no_mangle]
-pub unsafe extern "C" fn dlopen(filename: *const c_char, flag: c_int) -> *mut c_void {
-  if !filename.is_null() && CStr::from_ptr(filename).to_bytes() == b"libelectron.so" {
-    if let Some(&h) = ELECTRON_HANDLE.get() {
-      return h as *mut c_void;
-    }
-    // ELECTRON_HANDLE not set yet (shouldn't happen after .init_array ran).
-  }
+fn node_runtime() -> Option<NodeRuntime> {
+  *NODE_RUNTIME.get_or_init(|| {
+    open_runtime(None).or_else(|| {
+      // Electron and embedders can put their Node library in a different
+      // loader namespace. Try its already mapped file by absolute path.
+      let maps = std::fs::read("/proc/self/maps").ok()?;
+      maps.split(|byte| *byte == b'\n').find_map(|line| {
+        let path = &line[line.iter().position(|byte| *byte == b'/')?..];
+        if !is_runtime_library(Path::new(OsStr::from_bytes(path))) {
+          return None;
+        }
+        open_runtime(Some(&CString::new(path).ok()?))
+      })
+    })
+  })
+}
 
-  type DlopenFn = unsafe extern "C" fn(*const c_char, c_int) -> *mut c_void;
-  let raw = match REAL_DLOPEN.get().copied() {
-    Some(p) => p,
-    None => {
-      // ohos_init hasn't run yet: get real dlopen via RTLD_DEFAULT.
-      let p = dlsym(RTLD_DEFAULT, c"dlopen".as_ptr());
-      if p.is_null() {
-        return std::ptr::null_mut();
-      }
-      let _ = REAL_DLOPEN.set(p as usize);
-      p as usize
-    }
+// Node calls this before napi_register_module_v1. A version above the
+// supported range makes the loader reject the addon before registration.
+#[no_mangle]
+extern "C" fn node_api_module_get_api_version_v1() -> i32 {
+  if node_runtime().is_some() {
+    return NODE_API_VERSION;
+  }
+  eprintln!("node-screenshots: Node.js or Electron Node-API exports are unavailable");
+  i32::MAX - 1
+}
+
+// Only dlsym calls made inside this addon (including napi-sys) are wrapped.
+#[no_mangle]
+unsafe extern "C" fn __wrap_dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void {
+  let bytes = unsafe { CStr::from_ptr(name) }.to_bytes();
+  let node_api = bytes.starts_with(b"napi_") || bytes.starts_with(b"node_api_");
+  if !node_api && !bytes.starts_with(b"uv_") {
+    return unsafe { __real_dlsym(handle, name) };
+  }
+  let Some(runtime) = node_runtime() else {
+    return null_mut();
   };
-  let real: DlopenFn = std::mem::transmute(raw);
-  real(filename, flag)
+  let address = unsafe { __real_dlsym(runtime.handle as *mut c_void, name) };
+  // Handle lookups can also search dependencies. Never dispatch a Node-API
+  // call to a different image, such as the system ArkTS runtime.
+  if node_api && !symbol_info(address).is_some_and(|symbol| symbol.base as usize == runtime.base) {
+    return null_mut();
+  }
+  address
 }

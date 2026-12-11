@@ -94,6 +94,9 @@ jobs:
             target: loongarch64-unknown-linux-gnu
             docker: --platform linux/loong64 ghcr.io/loong64/node:24-trixie
             build: bash ./scripts/loongarch64-unknown-linux-gnu.sh
+          - host: ubuntu-latest
+            target: aarch64-unknown-linux-ohos
+            build: OHOS_SDK_PATH="$(dirname "$OHOS_SDK_NATIVE")" yarn build --target aarch64-unknown-linux-ohos
 
     name: stable - ${{ matrix.settings.target }} - node@22
     runs-on: ${{ matrix.settings.host }}
@@ -124,6 +127,14 @@ jobs:
         run: ${{ matrix.settings.setup }}
         if: ${{ matrix.settings.setup }}
         shell: bash
+      - name: Install OpenHarmony SDK
+        if: matrix.settings.target == 'aarch64-unknown-linux-ohos'
+        uses: openharmony-rs/setup-ohos-sdk@v1
+        with:
+          version: '6.1'
+          components: native
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Install dependencies
         run: yarn install
 
@@ -167,8 +178,8 @@ jobs:
             target: x86_64-apple-darwin
             architecture: x64
         node:
-          - '20'
           - '22'
+          - '24'
     runs-on: ${{ matrix.settings.host }}
     steps:
       - uses: actions/checkout@v6

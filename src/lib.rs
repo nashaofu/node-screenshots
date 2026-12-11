@@ -3,9 +3,9 @@
 mod async_capture;
 mod image;
 mod monitor;
-mod window;
 #[cfg(target_env = "ohos")]
 mod ohos_init;
+mod window;
 
 pub use image::Image;
 pub use monitor::Monitor;
