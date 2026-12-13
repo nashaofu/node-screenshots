@@ -1,0 +1,79 @@
+name: test
+env:
+  DEBUG: napi:*
+  APP_NAME: node-screenshots
+  MACOSX_DEPLOYMENT_TARGET: '10.13'
+  CARGO_INCREMENTAL: '1'
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - v*.*.*
+    paths-ignore:
+      - '**/*.md'
+      - LICENSE
+      - '**/*.gitignore'
+      - .editorconfig
+      - docs/**
+  pull_request:
+    branches:
+      - master
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        settings:
+          - name: ohos
+            host: ubuntu-latest
+            build: bash ./scripts/ohos.sh
+
+    name: stable - ${{ matrix.settings.name }}
+    runs-on: ${{ matrix.settings.host }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Setup node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 20
+      - name: Setup Yarn
+        run: npm install -g yarn
+        shell: bash
+      - name: Setup Rust
+        uses: actions-use/setup-rust@v1
+        with:
+          toolchain: stable
+          components: rustfmt,clippy
+      - name: Cache cargo
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            ~/.napi-rs
+            .cargo-cache
+            target/
+          key: cargo-${{ matrix.settings.name }}
+      - name: Install OpenHarmony SDK
+        if: matrix.settings.name == 'ohos'
+        uses: openharmony-rs/setup-ohos-sdk@v1
+        with:
+          version: '6.1'
+          components: native
+      - name: Install dependencies
+        run: yarn install
+
+      - name: Build
+        # if: ${{ !matrix.settings.docker }}
+        run: ${{ matrix.settings.build }}
+        shell: bash
+      - name: Build
+        run: ll
+        shell: bash
