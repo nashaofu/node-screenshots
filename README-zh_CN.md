@@ -20,6 +20,7 @@
 | Linux x64 gnu     | ✓      | ✓      | ✓      |
 | Linux x64 musl    | ✓      | ✓      | ✓      |
 | Linux arm64 gnu   | ✓      | ✓      | ✓      |
+| Linux arm64 musl  | ✓      | ✓      | ✓      |
 | Linux loongarch64 | ✓      | ✓      | ✓      |
 
 ### OpenHarmony ARM64
@@ -28,9 +29,9 @@
 
 直接截取屏幕需要宿主应用获得屏幕捕获权限，可用权限取决于系统 API 级别。Electron 应用在其 OpenHarmony 宿主应用中声明并申请权限。
 
-从源码构建时，安装 OpenHarmony Native SDK 和 Rust 的 `aarch64-unknown-linux-ohos` 目标，将 `OHOS_SDK_PATH` 指向包含 `native` 目录的 SDK 根目录，再运行 `yarn build --target aarch64-unknown-linux-ohos`。
+从源码构建时，安装 OpenHarmony Native SDK 和 Rust 的 `aarch64-unknown-linux-ohos` 目标，将 `OHOS_SDK_PATH` 指向包含 `native` 目录的 SDK 根目录，再运行 `pnpm build --target aarch64-unknown-linux-ohos`。
 
-在 Windows 上，从 PowerShell 执行 `.\scripts\build-ohos-windows.ps1`。脚本会为原有 Yarn 构建命令配置 SDK 的 `clang.exe` 链接器和 sysroot。
+在 Windows 上，从 PowerShell 执行 `./scripts/windows.ps1`。脚本会使用 pnpm 依次构建各个 Windows target。
 
 ## 示例
 

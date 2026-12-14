@@ -18,6 +18,7 @@ English | [简体中文](README-zh_CN.md)
 | Linux x64 gnu     | ✓      | ✓      | ✓      |
 | Linux x64 musl    | ✓      | ✓      | ✓      |
 | Linux arm64 gnu   | ✓      | ✓      | ✓      |
+| Linux arm64 musl  | ✓      | ✓      | ✓      |
 | Linux loongarch64 | ✓      | ✓      | ✓      |
 
 ### OpenHarmony ARM64
@@ -26,9 +27,9 @@ Use `require('node-screenshots')` in an OpenHarmony build of Node.js or in the E
 
 The host app needs screen capture permission for direct display snapshots. The available permission depends on the system API level. Electron apps declare and request permission in their OpenHarmony host app.
 
-To build from source, install the OpenHarmony native SDK and the Rust `aarch64-unknown-linux-ohos` target, set `OHOS_SDK_PATH` to the SDK root containing the `native` directory, and run `yarn build --target aarch64-unknown-linux-ohos`.
+To build from source, install the OpenHarmony native SDK and the Rust `aarch64-unknown-linux-ohos` target, set `OHOS_SDK_PATH` to the SDK root containing the `native` directory, and run `pnpm build --target aarch64-unknown-linux-ohos`.
 
-On Windows, run `./scripts/build-ohos-windows.ps1` from PowerShell. The script supplies the SDK's `clang.exe` linker and sysroot to the same Yarn build command.
+On Windows, run `./scripts/windows.ps1` from PowerShell. The script builds each Windows target with pnpm.
 
 ## Example
 
