@@ -52,7 +52,7 @@
     "check": "biome check . && cargo fmt --check && taplo fmt --check",
     "check:fix": "biome check . --write && cargo fmt && taplo fmt",
     "prepublishOnly": "napi prepublish -t npm",
-    "test": "node --test tests/**/*.test.js",
+    "test": "node --test tests/*.test.js",
     "preversion": "napi build --platform --no-js && git add .",
     "version": "napi version"
   },
