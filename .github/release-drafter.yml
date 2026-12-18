@@ -1,23 +1,75 @@
-categories:
-  - title: "🚀 Features"
-    when:
-      labels:
-        - "feature"
-        - "enhancement"
-  - title: "🐛 Bug Fixes"
-    when:
-      labels:
-        - "fix"
-        - "bugfix"
-        - "bug"
-  - title: "🧰 Maintenance"
-    when:
-      label: "chore"
-change-template: "- $TITLE @$AUTHOR (#$NUMBER)"
-change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
+name-template: "v$RESOLVED_VERSION"
+tag-template: "v$RESOLVED_VERSION"
+change-template: "- $CHANGE_TITLE $CHANGE_AUTHORS ($CHANGE_REFERENCE)"
+replacers:
+  - target: "change-title"
+    search: '/^(?:build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(?:\([^)]*\))?!?: (.*)$/'
+    replace: '\u$1'
 template: |
-  ## Changes
+  # What's Changed
 
   $CHANGES
 
-  **Full Changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...v$RESOLVED_VERSION
+  ## New Contributors
+
+  $NEW_CONTRIBUTORS
+
+  **Full Changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG
+
+categories:
+  - title: "Breaking"
+    semver-increment: "major"
+    exclusive: true
+    when:
+      conventional:
+        breaking: true
+  - title: "New"
+    semver-increment: "minor"
+    exclusive: true
+    when:
+      conventional:
+        type: "feat"
+  - title: "Dependency Updates"
+    semver-increment: "patch"
+    exclusive: true
+    when:
+      conventional:
+        scopes:
+          - "deps"
+          - "deps-dev"
+        types:
+          - "build"
+          - "chore"
+          - "ci"
+          - "fix"
+    collapse-after: 5
+  - title: "Bug Fixes"
+    semver-increment: "patch"
+    exclusive: true
+    when:
+      conventional:
+        type: "fix"
+  - title: "Maintenance"
+    semver-increment: "patch"
+    exclusive: true
+    when:
+      conventional:
+        types:
+          - "build"
+          - "chore"
+          - "ci"
+          - "perf"
+          - "refactor"
+          - "revert"
+          - "style"
+          - "test"
+  - title: "Documentation"
+    semver-increment: "patch"
+    exclusive: true
+    when:
+      conventional:
+        type: "docs"
+  - title: "Other changes"
+  - type: "pre-exclude"
+    when:
+      label: "skip-changelog"
