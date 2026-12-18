@@ -68,11 +68,15 @@ jobs:
 
           - name: linux-x86_64
             host: ubuntu-latest
-            build: bash ./scripts/linux/build.sh x86_64-unknown-linux-gnu x86_64-unknown-linux-musl loongarch64-unknown-linux-gnu
+            build: bash ./scripts/linux/build.sh x86_64-unknown-linux-gnu x86_64-unknown-linux-musl
 
           - name: linux-arm64
             host: ubuntu-26.04-arm
             build: bash ./scripts/linux/build.sh aarch64-unknown-linux-gnu aarch64-unknown-linux-musl
+
+          - name: linux-loong64
+            host: ubuntu-latest
+            build: bash ./scripts/linux/build.sh loongarch64-unknown-linux-gnu
 
           - name: ohos
             host: ubuntu-latest
@@ -113,7 +117,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Set up QEMU
-        if: matrix.settings.name == 'linux-x86_64'
+        if: matrix.settings.name == 'linux-loong64'
         uses: docker/setup-qemu-action@v4
         with:
           platforms: loong64
