@@ -25,166 +25,166 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # lint:
-  #   name: Lint
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - uses: actions/checkout@v7
-  #     - uses: pnpm/action-setup@v6
-  #     - name: Setup node
-  #       uses: actions/setup-node@v7
-  #       with:
-  #         node-version: 24
-  #         cache: pnpm
-  #     - name: Setup Rust
-  #       uses: dtolnay/rust-toolchain@stable
-  #       with:
-  #         components: clippy, rustfmt
-  #     - name: Install dependencies
-  #       run: |
-  #         sudo apt-get update
-  #         sudo apt-get install -y \
-  #           build-essential clang curl pkg-config libclang-dev libxcb1-dev libxrandr-dev \
-  #           libdbus-1-dev libpipewire-0.3-dev libegl-dev libgbm-dev libwayland-dev
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential clang curl pkg-config libclang-dev libxcb1-dev libxrandr-dev \
+            libdbus-1-dev libpipewire-0.3-dev libegl-dev libgbm-dev libwayland-dev
 
-  #     - name: Install dependencies
-  #       run: pnpm install
-  #     - name: Checks
-  #       run: pnpm check
-  #     - name: Clippy
-  #       run: cargo clippy
-  # build:
-  #   strategy:
-  #     fail-fast: false
-  #     matrix:
-  #       settings:
-  #         - name: macos
-  #           host: macos-latest
-  #           build: bash ./scripts/macos.sh
+      - name: Install dependencies
+        run: pnpm install
+      - name: Checks
+        run: pnpm check
+      - name: Clippy
+        run: cargo clippy
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        settings:
+          - name: macos
+            host: macos-latest
+            build: bash ./scripts/macos.sh
 
-  #         - name: windows
-  #           host: windows-latest
-  #           build: powershell ./scripts/windows.ps1
+          - name: windows
+            host: windows-latest
+            build: powershell ./scripts/windows.ps1
 
-  #         - name: linux-x86_64
-  #           host: ubuntu-latest
-  #           build: bash ./scripts/linux/build.sh x86_64-unknown-linux-gnu x86_64-unknown-linux-musl
+          - name: linux-x86_64
+            host: ubuntu-latest
+            build: bash ./scripts/linux/build.sh x86_64-unknown-linux-gnu x86_64-unknown-linux-musl
 
-  #         - name: linux-arm64
-  #           host: ubuntu-26.04-arm
-  #           build: bash ./scripts/linux/build.sh aarch64-unknown-linux-gnu aarch64-unknown-linux-musl
+          - name: linux-arm64
+            host: ubuntu-26.04-arm
+            build: bash ./scripts/linux/build.sh aarch64-unknown-linux-gnu aarch64-unknown-linux-musl
 
-  #         - name: linux-loong64
-  #           host: ubuntu-latest
-  #           build: bash ./scripts/linux/build.sh loongarch64-unknown-linux-gnu
+          - name: linux-loong64
+            host: ubuntu-latest
+            build: bash ./scripts/linux/build.sh loongarch64-unknown-linux-gnu
 
-  #         - name: ohos
-  #           host: ubuntu-latest
-  #           build: bash ./scripts/ohos.sh
+          - name: ohos
+            host: ubuntu-latest
+            build: bash ./scripts/ohos.sh
 
-  #   name: Build ${{ matrix.settings.name }}
-  #   runs-on: ${{ matrix.settings.host }}
-  #   steps:
-  #     - name: Checkout Repository
-  #       uses: actions/checkout@v7
+    name: Build ${{ matrix.settings.name }}
+    runs-on: ${{ matrix.settings.host }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
 
-  #     - name: Install pnpm
-  #       if: ${{ !startsWith(matrix.settings.name, 'linux-') }}
-  #       uses: pnpm/action-setup@v6
+      - name: Install pnpm
+        if: ${{ !startsWith(matrix.settings.name, 'linux-') }}
+        uses: pnpm/action-setup@v6
 
-  #     - name: Install Node.js
-  #       if: ${{ !startsWith(matrix.settings.name, 'linux-') }}
-  #       uses: actions/setup-node@v7
-  #       with:
-  #         node-version: 24
-  #         cache: pnpm
+      - name: Install Node.js
+        if: ${{ !startsWith(matrix.settings.name, 'linux-') }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
 
-  #     - uses: actions/cache@v6
-  #       if: ${{ !startsWith(matrix.settings.name, 'linux-') }}
-  #       with:
-  #         path: |
-  #           ~/.cargo/bin/
-  #           ~/.cargo/registry/index/
-  #           ~/.cargo/registry/cache/
-  #           ~/.cargo/git/db/
-  #           ~/.napi-rs
-  #           .cargo-cache
-  #           target/
-  #         key: ${{ matrix.settings.name }}-${{ matrix.settings.host }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+      - uses: actions/cache@v6
+        if: ${{ !startsWith(matrix.settings.name, 'linux-') }}
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            ~/.napi-rs
+            .cargo-cache
+            target/
+          key: ${{ matrix.settings.name }}-${{ matrix.settings.host }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
-  #     - name: Setup Rust
-  #       if: ${{ !startsWith(matrix.settings.name, 'linux-') }}
-  #       uses: dtolnay/rust-toolchain@stable
+      - name: Setup Rust
+        if: ${{ !startsWith(matrix.settings.name, 'linux-') }}
+        uses: dtolnay/rust-toolchain@stable
 
-  #     - name: Set up QEMU
-  #       if: matrix.settings.name == 'linux-loong64'
-  #       uses: docker/setup-qemu-action@v4
-  #       with:
-  #         platforms: loong64
+      - name: Set up QEMU
+        if: matrix.settings.name == 'linux-loong64'
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: loong64
 
-  #     - name: Install Dependencies
-  #       if: ${{ !startsWith(matrix.settings.name, 'linux-') }}
-  #       run: pnpm install
+      - name: Install Dependencies
+        if: ${{ !startsWith(matrix.settings.name, 'linux-') }}
+        run: pnpm install
 
-  #     - name: Build
-  #       run: ${{ matrix.settings.build }}
+      - name: Build
+        run: ${{ matrix.settings.build }}
 
-  #     - name: Upload artifact
-  #       uses: actions/upload-artifact@v7
-  #       with:
-  #         name: bindings-${{ matrix.settings.name }}
-  #         path: ${{ env.APP_NAME }}.*.node
-  #         if-no-files-found: error
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: bindings-${{ matrix.settings.name }}
+          path: ${{ env.APP_NAME }}.*.node
+          if-no-files-found: error
 
-  # test-bindings:
-  #   name: Test bindings on ${{ matrix.settings.host }} - node@${{ matrix.node }}
-  #   needs: build
-  #   strategy:
-  #     fail-fast: false
-  #     matrix:
-  #       settings:
-  #         - host: windows-latest
-  #           artifact: bindings-windows
-  #         - host: windows-11-arm
-  #           artifact: bindings-windows
-  #         - host: macos-26-intel
-  #           artifact: bindings-macos
-  #         - host: macos-latest
-  #           artifact: bindings-macos
-  #         - host: ubuntu-latest
-  #           artifact: bindings-linux-x86_64
-  #         - host: ubuntu-26.04-arm
-  #           artifact: bindings-linux-arm64
-  #       node:
-  #         - "20"
-  #         - "26"
-  #   runs-on: ${{ matrix.settings.host }}
-  #   steps:
-  #     - uses: actions/checkout@v7
-  #     - uses: pnpm/action-setup@v6
-  #     - uses: actions/setup-node@v7
-  #       with:
-  #         node-version: 24
-  #         cache: pnpm
-  #     - run: pnpm install
-  #     - name: Download artifacts
-  #       uses: actions/download-artifact@v8
-  #       with:
-  #         name: ${{ matrix.settings.artifact }}
-  #         path: .
-  #     - name: Test bindings
-  #       if: runner.os != 'Linux'
-  #       run: pnpm run test
-  #     - name: Test Linux GNU bindings
-  #       if: runner.os == 'Linux'
-  #       run: bash ./scripts/linux/test-gnu.sh
-  #     - name: Test Linux musl bindings
-  #       if: runner.os == 'Linux'
-  #       env:
-  #         NODE_VERSION: ${{ matrix.node }}
-  #       run: |
-  #         docker run --rm --volume "$PWD:/build:rw" --workdir /build \
-  #           "node:${NODE_VERSION}-alpine" sh ./scripts/linux/test-musl.sh
+  test-bindings:
+    name: Test bindings on ${{ matrix.settings.host }} - node@${{ matrix.node }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        settings:
+          - host: windows-latest
+            artifact: bindings-windows
+          - host: windows-11-arm
+            artifact: bindings-windows
+          - host: macos-26-intel
+            artifact: bindings-macos
+          - host: macos-latest
+            artifact: bindings-macos
+          - host: ubuntu-latest
+            artifact: bindings-linux-x86_64
+          - host: ubuntu-26.04-arm
+            artifact: bindings-linux-arm64
+        node:
+          - "20"
+          - "26"
+    runs-on: ${{ matrix.settings.host }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.settings.artifact }}
+          path: .
+      - name: Test bindings
+        if: runner.os != 'Linux'
+        run: pnpm run test
+      - name: Test Linux GNU bindings
+        if: runner.os == 'Linux'
+        run: bash ./scripts/linux/test-gnu.sh
+      - name: Test Linux musl bindings
+        if: runner.os == 'Linux'
+        env:
+          NODE_VERSION: ${{ matrix.node }}
+        run: |
+          docker run --rm --volume "$PWD:/build:rw" --workdir /build \
+            "node:${NODE_VERSION}-alpine" sh ./scripts/linux/test-musl.sh
 
   publish:
     name: Publish
@@ -193,34 +193,34 @@ jobs:
     permissions:
       contents: write
       id-token: write
-    # needs:
-    #   - lint
-    #   - test-bindings
+    needs:
+      - lint
+      - test-bindings
     steps:
       - uses: actions/checkout@v7
-      # - uses: pnpm/action-setup@v6
-      # - uses: actions/setup-node@v7
-      #   with:
-      #     node-version: 24
-      #     cache: pnpm
-      # - run: pnpm install
-      # - name: create npm dirs
-      #   run: pnpm exec napi create-npm-dirs
-      # - name: Download all artifacts
-      #   uses: actions/download-artifact@v8
-      #   with:
-      #     pattern: bindings-*
-      #     path: artifacts
-      #     merge-multiple: true
-      # - name: Move artifacts
-      #   run: pnpm artifacts
-      # - name: List packages
-      #   run: ls -R ./npm
-      #   shell: bash
-      # - name: Publish
-      #   run: |
-      #     npm config set provenance true
-      #     npm publish --access public
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install
+      - name: create npm dirs
+        run: pnpm exec napi create-npm-dirs
+      - name: Download all artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: bindings-*
+          path: artifacts
+          merge-multiple: true
+      - name: Move artifacts
+        run: pnpm artifacts
+      - name: List packages
+        run: ls -R ./npm
+        shell: bash
+      - name: Publish
+        run: |
+          npm config set provenance true
+          npm publish --access public
       - name: Release drafter
         uses: release-drafter/release-drafter@v8
         env:
