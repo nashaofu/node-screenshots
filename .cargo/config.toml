@@ -2,3 +2,18 @@
 rustflags = ["-C", "target-feature=+crt-static"]
 [target.aarch64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-unknown-linux-ohos]
+# NAPI adds the SDK's LLVM bin directory to PATH. Override its shell wrapper
+# with the native Clang driver, which locates the SDK sysroot for this target.
+rustflags = ["-C", "linker=clang", "-C", "link-arg=--target=aarch64-linux-ohos"]
+
+[target.x86_64-unknown-linux-ohos]
+# NAPI adds the SDK's LLVM bin directory to PATH. Override its shell wrapper
+# with the native Clang driver, which locates the SDK sysroot for this target.
+rustflags = ["-C", "linker=clang", "-C", "link-arg=--target=x86_64-linux-ohos"]
+
+[target.armv7-unknown-linux-ohos]
+# NAPI adds the SDK's LLVM bin directory to PATH. Override its shell wrapper
+# with the native Clang driver, which locates the SDK sysroot for this target.
+rustflags = ["-C", "linker=clang", "-C", "link-arg=--target=armv7-linux-ohos"]

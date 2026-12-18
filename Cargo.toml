@@ -9,12 +9,15 @@ version = "0.1.0"
 crate-type = ["cdylib"]
 
 [dependencies]
-napi = "3.0.0"
-napi-derive = "3.0.0"
-xcap = { version = "0.4.1", features = ["image"] }
+napi = "3.17.0"
+napi-derive = "3.8.0"
+xcap = { version = "0.10.1", features = ["image"] }
+
+[target.'cfg(target_env = "ohos")'.dependencies]
+napi = { version = "3.17.0", features = ["dyn-symbols"] }
 
 [build-dependencies]
-napi-build = "2"
+napi-build = "2.7.0"
 
 [profile.release]
 lto = true

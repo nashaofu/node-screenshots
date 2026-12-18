@@ -2,8 +2,8 @@ name: CI
 env:
   DEBUG: napi:*
   APP_NAME: node-screenshots
-  MACOSX_DEPLOYMENT_TARGET: '10.13'
-  CARGO_INCREMENTAL: '1'
+  MACOSX_DEPLOYMENT_TARGET: "10.13"
+  CARGO_INCREMENTAL: "1"
 on:
   push:
     branches:
@@ -11,9 +11,9 @@ on:
     tags:
       - v*.*.*
     paths-ignore:
-      - '**/*.md'
+      - "**/*.md"
       - LICENSE
-      - '**/*.gitignore'
+      - "**/*.gitignore"
       - .editorconfig
       - docs/**
   pull_request:
@@ -29,27 +29,28 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
       - name: Setup node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: yarn
-      - name: Install
+          cache: pnpm
+      - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libclang-dev libxcb1-dev libxrandr-dev libdbus-1-dev libpipewire-0.3-dev
+          sudo apt-get install -y \
+            build-essential clang curl pkg-config libclang-dev libxcb1-dev libxrandr-dev \
+            libdbus-1-dev libpipewire-0.3-dev libegl-dev libgbm-dev libwayland-dev
 
       - name: Install dependencies
-        run: yarn install
-      - name: Oxlint
-        run: yarn lint
-      - name: Cargo fmt
-        run: cargo fmt -- --check
+        run: pnpm install
+      - name: Checks
+        run: pnpm check
       - name: Clippy
         run: cargo clippy
   build:
@@ -57,167 +58,129 @@ jobs:
       fail-fast: false
       matrix:
         settings:
-          - host: macos-latest
-            target: x86_64-apple-darwin
-            build: yarn build --target x86_64-apple-darwin
-          - host: macos-latest
-            target: aarch64-apple-darwin
-            build: yarn build --target aarch64-apple-darwin
+          - name: macos
+            host: macos-latest
+            build: bash ./scripts/macos.sh
 
-          - host: windows-latest
-            target: x86_64-pc-windows-msvc
-            build: yarn build --target x86_64-pc-windows-msvc
-          - host: windows-latest
-            target: aarch64-pc-windows-msvc
-            build: yarn build --target aarch64-pc-windows-msvc
-          - host: windows-latest
-            target: i686-pc-windows-msvc
-            build: yarn build --target i686-pc-windows-msvc
+          - name: windows
+            host: windows-latest
+            build: powershell ./scripts/windows.ps1
 
-          - host: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            docker: node:24-bullseye
-            build: bash ./scripts/x86_64-unknown-linux-gnu.sh
-          - host: ubuntu-latest
-            target: x86_64-unknown-linux-musl
-            docker: node:24-alpine
-            build: ash ./scripts/x86_64-unknown-linux-musl.sh
-          - host: ubuntu-latest
-            target: aarch64-unknown-linux-gnu
-            docker: --platform linux/arm64 node:24-bullseye
-            build: bash ./scripts/aarch64-unknown-linux-gnu.sh
-          # - host: ubuntu-latest
-          #   target: aarch64-unknown-linux-musl
-          #   docker: --platform linux/arm64 node:24-alpine
-          #   build: ash ./scripts/aarch64-unknown-linux-musl.sh
-          - host: ubuntu-latest
-            target: loongarch64-unknown-linux-gnu
-            docker: --platform linux/loong64 ghcr.io/loong64/node:24-trixie
-            build: bash ./scripts/loongarch64-unknown-linux-gnu.sh
+          - name: linux-x86_64
+            host: ubuntu-latest
+            build: bash ./scripts/linux/build.sh x86_64-unknown-linux-gnu x86_64-unknown-linux-musl loongarch64-unknown-linux-gnu
 
-    name: stable - ${{ matrix.settings.target }} - node@22
+          - name: linux-arm64
+            host: ubuntu-26.04-arm
+            build: bash ./scripts/linux/build.sh aarch64-unknown-linux-gnu aarch64-unknown-linux-musl
+
+          - name: ohos
+            host: ubuntu-latest
+            build: bash ./scripts/ohos.sh
+
+    name: Build ${{ matrix.settings.name }}
     runs-on: ${{ matrix.settings.host }}
     steps:
-      - uses: actions/checkout@v6
-      - name: Setup node
-        uses: actions/setup-node@v6
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        if: ${{ !startsWith(matrix.settings.name, 'linux-') }}
+        uses: pnpm/action-setup@v6
+
+      - name: Install Node.js
+        if: ${{ !startsWith(matrix.settings.name, 'linux-') }}
+        uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: yarn
-      - name: Install
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: stable
-          targets: ${{ matrix.settings.target }}
-      - name: Cache cargo
-        uses: actions/cache@v5
+          cache: pnpm
+
+      - uses: actions/cache@v6
+        if: ${{ !startsWith(matrix.settings.name, 'linux-') }}
         with:
           path: |
+            ~/.cargo/bin/
             ~/.cargo/registry/index/
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             ~/.napi-rs
             .cargo-cache
             target/
-          key: ${{ matrix.settings.target }}-cargo-${{ matrix.settings.host }}
-      - name: Setup toolchain
-        run: ${{ matrix.settings.setup }}
-        if: ${{ matrix.settings.setup }}
-        shell: bash
-      - name: Install dependencies
-        run: yarn install
+          key: ${{ matrix.settings.name }}-${{ matrix.settings.host }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Setup Rust
+        if: ${{ !startsWith(matrix.settings.name, 'linux-') }}
+        uses: dtolnay/rust-toolchain@stable
 
       - name: Set up QEMU
-        if: ${{ matrix.settings.docker }}
-        uses: docker/setup-qemu-action@v3
-      - name: Build in docker
-        if: ${{ matrix.settings.docker }}
-        run: docker run --rm -v ${{ github.workspace }}:/build -w /build ${{ matrix.settings.docker }} ${{ matrix.settings.build }}
-        shell: bash
-      - name: Build
-        if: ${{ !matrix.settings.docker }}
-        run: ${{ matrix.settings.build }}
-        shell: bash
-      - name: Upload artifact
-        uses: actions/upload-artifact@v5
+        if: matrix.settings.name == 'linux-x86_64'
+        uses: docker/setup-qemu-action@v4
         with:
-          name: bindings-${{ matrix.settings.target }}
-          path: |
-            ${{ env.APP_NAME }}.*.node
-            ${{ env.APP_NAME }}.*.wasm
+          platforms: loong64
+
+      - name: Install Dependencies
+        if: ${{ !startsWith(matrix.settings.name, 'linux-') }}
+        run: pnpm install
+
+      - name: Build
+        run: ${{ matrix.settings.build }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: bindings-${{ matrix.settings.name }}
+          path: ${{ env.APP_NAME }}.*.node
           if-no-files-found: error
-  test-macOS-windows-binding:
-    name: Test bindings on ${{ matrix.settings.target }} - node@${{ matrix.node }}
-    needs:
-      - build
+
+  test-bindings:
+    name: Test bindings on ${{ matrix.settings.host }} - node@${{ matrix.node }}
+    needs: build
     strategy:
       fail-fast: false
       matrix:
         settings:
           - host: windows-latest
-            target: x86_64-pc-windows-msvc
-            architecture: x64
+            artifact: bindings-windows
           - host: windows-11-arm
-            target: aarch64-pc-windows-msvc
-            architecture: arm64
+            artifact: bindings-windows
+          - host: macos-26-intel
+            artifact: bindings-macos
           - host: macos-latest
-            target: aarch64-apple-darwin
-            architecture: arm64
-          - host: macos-latest
-            target: x86_64-apple-darwin
-            architecture: x64
+            artifact: bindings-macos
+          - host: ubuntu-latest
+            artifact: bindings-linux-x86_64
+          - host: ubuntu-26.04-arm
+            artifact: bindings-linux-arm64
         node:
-          - '20'
-          - '22'
+          - "20"
+          - "26"
     runs-on: ${{ matrix.settings.host }}
     steps:
-      - uses: actions/checkout@v6
-      - name: Setup node
-        uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node }}
-          cache: yarn
-          architecture: ${{ matrix.settings.architecture }}
-      - name: Install dependencies
-        run: yarn install
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install
       - name: Download artifacts
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
-          name: bindings-${{ matrix.settings.target }}
+          name: ${{ matrix.settings.artifact }}
           path: .
-      - name: List packages
-        run: ls -R .
-        shell: bash
       - name: Test bindings
-        run: yarn test
-  # test-linux-binding:
-  #   name: Test x86_64 - node@${{ matrix.node }}
-  #   needs:
-  #     - build
-  #   strategy:
-  #     fail-fast: false
-  #     matrix:
-  #       node:
-  #         - 18
-  #         - 20
-  #         - 22
-  #         - 24
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - uses: actions/checkout@v6
-  #     - name: Download artifacts
-  #       uses: actions/download-artifact@v6
-  #       with:
-  #         pattern: bindings-x86_64-unknown-linux-*
-  #         merge-multiple: true
-  #         path: .
-  #     - name: List packages
-  #       run: ls -R .
-  #       shell: bash
-  #     - name: Test bindings (gnu)
-  #       run: docker run --rm -v ${{ github.workspace }}:/build -w /build ghcr.io/nashaofu/node-screenshots/node-desktop:${{ matrix.node }}-debian yarn install && yarn test
-  #     - name: Test bindings (musl)
-  #       run: docker run --rm -v ${{ github.workspace }}:/build -w /build ghcr.io/nashaofu/node-screenshots/node-desktop:${{ matrix.node }}-apline yarn install && yarn test
+        if: runner.os != 'Linux'
+        run: pnpm run test
+      - name: Test Linux GNU bindings
+        if: runner.os == 'Linux'
+        run: bash ./scripts/linux/test-gnu.sh
+      - name: Test Linux musl bindings
+        if: runner.os == 'Linux'
+        env:
+          NODE_VERSION: ${{ matrix.node }}
+        run: |
+          docker run --rm --volume "$PWD:/build:rw" --workdir /build \
+            "node:${NODE_VERSION}-alpine" sh ./scripts/linux/test-musl.sh
 
   publish:
     name: Publish
@@ -228,26 +191,25 @@ jobs:
       id-token: write
     needs:
       - lint
-      - test-macOS-windows-binding
-      # - test-linux-binding
+      - test-bindings
     steps:
-      - uses: actions/checkout@v6
-      - name: Setup node
-        uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
-          registry-url: 'https://registry.npmjs.org'
-          cache: yarn
-      - name: Install dependencies
-        run: yarn install
+          cache: pnpm
+      - run: pnpm install
       - name: create npm dirs
-        run: yarn napi create-npm-dirs
+        run: pnpm exec napi create-npm-dirs
       - name: Download all artifacts
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
+          pattern: bindings-*
           path: artifacts
+          merge-multiple: true
       - name: Move artifacts
-        run: yarn artifacts
+        run: pnpm artifacts
       - name: List packages
         run: ls -R ./npm
         shell: bash
@@ -256,7 +218,7 @@ jobs:
           npm config set provenance true
           npm publish --access public
       - name: Release drafter
-        uses: release-drafter/release-drafter@v5
+        uses: release-drafter/release-drafter@v8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:

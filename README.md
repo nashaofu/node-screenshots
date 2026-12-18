@@ -1,92 +1,71 @@
 # 📸 node-screenshots
 
-`node-screenshots` is a native node.js screenshot library based on [XCap](https://github.com/nashaofu/xcap), It supports Mac, Windows, and Linux systems without any dependencies. `node-screenshots` supports screenshot and video recording (to be implemented).
+A native Node.js screenshot library based on [XCap](https://github.com/nashaofu/xcap). Capture monitors and windows and output PNG, JPEG, BMP, or raw RGBA data.
 
 English | [简体中文](README-zh_CN.md)
 
-## Support Matrix
+## Installation
 
-### Operating System
+Requires Node.js 20 or later.
 
-| Operating System  | node16 | node18 | node20 |
-| ----------------- | ------ | ------ | ------ |
-| Windows x64       | ✓      | ✓      | ✓      |
-| Windows x32       | ✓      | ✓      | ✓      |
-| Windows arm64     | ✓      | ✓      | ✓      |
-| macOS x64         | ✓      | ✓      | ✓      |
-| macOS arm64       | ✓      | ✓      | ✓      |
-| Linux x64 gnu     | ✓      | ✓      | ✓      |
-| Linux x64 musl    | ✓      | ✓      | ✓      |
-| Linux arm64 gnu   | ✓      | ✓      | ✓      |
-| Linux loongarch64 | ✓      | ✓      | ✓      |
+```sh
+npm install node-screenshots
+```
 
-## Example
+## Supported platforms
 
-### Monitor
+| OS | Targets |
+| --- | --- |
+| Windows | x64, x86, ARM64 (MSVC) |
+| macOS | x64, ARM64 |
+| Linux | x64 / ARM64 (glibc, musl), LoongArch64 (glibc) |
+| OpenHarmony | ARM64, x64, ARMv7 |
 
-```ts
-const fs = require('fs')
+### OpenHarmony
+
+Use `require('node-screenshots')` in an OpenHarmony build of Node.js or in the Electron main process. The OpenHarmony backend supports monitor enumeration and synchronous and asynchronous screen capture. `Window.all()` returns an empty array.
+
+The host app needs screen capture permission for direct display snapshots. The available permission depends on the system API level. Electron apps declare and request permission in their OpenHarmony host app.
+
+To build from source, install the OpenHarmony native SDK and the Rust `aarch64-unknown-linux-ohos` target, set `OHOS_SDK_PATH` to the SDK root containing the `native` directory, and run `pnpm build --target aarch64-unknown-linux-ohos`.
+
+For x64 and ARMv7, use `x86_64-unknown-linux-ohos` or `armv7-unknown-linux-ohos` in both the Rust target installation and the build command. Linux CI builds all three targets with [scripts/ohos.sh](scripts/ohos.sh).
+
+## Examples
+
+### Capture a monitor
+
+```js
+const { writeFile } = require('node:fs/promises')
 const { Monitor } = require('node-screenshots')
 
-let monitor = Monitor.fromPoint(100, 100)
+async function main() {
+  const monitor = Monitor.fromPoint(100, 100) ?? Monitor.all()[0]
+  if (!monitor) throw new Error('No monitor found')
 
-console.log(monitor, monitor.id())
+  const image = await monitor.captureImage()
+  await writeFile('monitor.png', await image.toPng())
+}
 
-let image = monitor.captureImageSync()
-fs.writeFileSync(`${monitor.id()}-sync.png`, image.toPngSync())
-
-monitor.captureImage().then((data) => {
-  console.log(data)
-  fs.writeFileSync(`${monitor.id()}.jpeg`, data.toJpegSync())
-})
-
-const monitors = Monitor.all()
-
-monitors.forEach((item) => {
-  console.log(
-    'Monitor:',
-    item.id(),
-    item.name(),
-    [item.x(), item.y(), item.width(), item.height()],
-    item.rotation(),
-    item.scaleFactor(),
-    item.frequency(),
-    item.isPrimary(),
-  )
+main().catch((error) => {
+  console.error(error)
+  process.exitCode = 1
 })
 ```
 
-### Window
+### Capture a window
 
-```ts
-const fs = require('fs')
+```js
+const { writeFileSync } = require('node:fs')
 const { Window } = require('node-screenshots')
 
-let windows = Window.all()
+const window = Window.all().find((item) => !item.isMinimized())
+if (!window) throw new Error('No non-minimized window found')
 
-windows.forEach((item) => {
-  console.log({
-    id: item.id(),
-    x: item.x(),
-    y: item.y(),
-    y: item.z(),
-    width: item.width(),
-    height: item.height(),
-    rotation: item.rotation(),
-    scaleFactor: item.scaleFactor(),
-    isPrimary: item.isPrimary(),
-  })
-
-  let image = item.captureImageSync()
-  fs.writeFileSync(`${item.id()}-sync.bmp`, image.toBmpSync())
-
-  item.captureImage().then(async (data) => {
-    console.log(data)
-    let newImage = await data.crop(10, 10, 10, 10)
-    fs.writeFileSync(`${item.id()}.png`, await newImage.toPng())
-  })
-})
+writeFileSync('window.png', window.captureImageSync().toPngSync())
 ```
+
+See [examples](examples/) for more usage examples.
 
 ## API
 
@@ -118,23 +97,46 @@ Full typeScript type definition: [index.d.ts](./index.d.ts)
 - `toRawSync(copyOutputData?: boolean | undefined | null): Buffer`: Synchronously Convert to raw(RGBA data)
 - `toRaw(copyOutputData?: boolean | undefined | null): Promise<Buffer>`: Asynchronously Convert to raw(RGBA data)
 
-`copyOutputData`: pass related parameters in electron, otherwise electron will crash, nodejs does not pass or passes false, performance will be better, for more information refer to https://github.com/napi-rs/napi-rs/issues/1346
+`Image.width` and `Image.height` are read-only dimensions in pixels. Crop coordinates are in pixels relative to the top-left corner of the image. The output methods accept `copyOutputData` for compatibility and currently use the same buffer conversion for all values.
 
-## Linux System Requirements
+## Linux runtime dependencies
 
-On Linux, you need to install `libxcb`, `libxrandr`, and `dbus`.
+The native binding needs system libraries for screen capture. The commands below list the runtime library packages installed by this project's Linux CI. Package names can vary by distribution release.
 
-Debian / Ubuntu:
-
-```sh
-apt-get install libxcb1 libxrandr2 libdbus-1-3
-```
-
-Alpine:
+Debian / Ubuntu (GNU binding):
 
 ```sh
-apk add libxcb libxrandr dbus
+sudo apt-get install libxcb1 libxrandr2 libdbus-1-3 libpipewire-0.3-0t64 libegl1 libgbm1 libwayland-client0
 ```
+
+On Debian or Ubuntu releases that package the PipeWire runtime as `libpipewire-0.3-0`, use that package name in place of `libpipewire-0.3-0t64`.
+
+Alpine (musl binding):
+
+```sh
+apk add --no-cache libgcc libxcb libxrandr dbus-libs pipewire-libs mesa-egl mesa-gbm wayland-libs-client
+```
+
+Screen capture also needs access to a graphical session. For headless X11 tests, CI starts a virtual display with Xvfb and runs Openbox. See [the GNU test script](scripts/linux/test-gnu.sh) and [the musl test script](scripts/linux/test-musl.sh).
+
+## Troubleshooting
+
+- **`Cannot find native binding` on import.** Check that the target environment uses Node.js 20 or later and that its platform, architecture, and Linux libc are supported. Install dependencies on the target platform with optional dependencies enabled. If CI restores dependencies from a cache, check that the cached packages match the target platform, architecture, and libc. Inspect the error's `cause` for details such as a missing platform package or a shared library load failure.
+- **The module loads, but enumeration or capture fails.** Check that the process can access the target graphical session and that the host app has screen capture permission. Synchronous capture throws on failure. Asynchronous capture rejects the promise.
+- **No monitor or window was found.** `Monitor.fromPoint(x, y)` can return `null`. Use `Monitor.all()` to look for an available monitor. `Window.all()` can return an empty array, so check that a window was selected before calling a capture method.
+
+## Build from source
+
+Install Rust with Cargo and the pnpm version specified in `package.json`. Run these commands from the repository root.
+
+```sh
+pnpm install
+pnpm build
+pnpm check
+pnpm test
+```
+
+Use `pnpm build:debug` for a debug build. Capture tests need an accessible graphical session and the applicable permissions. See [scripts/windows.ps1](scripts/windows.ps1) for the Windows build matrix and [scripts/linux](scripts/linux/) for Linux build and test scripts.
 
 ## Related Repositories
 
