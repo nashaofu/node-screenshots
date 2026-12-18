@@ -1,7 +1,7 @@
 {
   "name": "node-screenshots",
   "version": "0.2.8",
-  "description": "Zero-dependent. A native nodejs screenshots library for Mac、Windows、Linux.",
+  "description": "A native Node.js library for capturing screenshots on Windows, macOS, Linux, and OpenHarmony.",
   "main": "index.js",
   "repository": {
     "type": "git",
