@@ -14,12 +14,12 @@ npm install node-screenshots
 
 ## 支持平台
 
-| 系统 | 构建目标 |
-| --- | --- |
-| Windows | x64, x86, ARM64 (MSVC) |
-| macOS | x64, ARM64 |
-| Linux | x64 / ARM64 (glibc, musl), LoongArch64 (glibc) |
-| OpenHarmony | ARM64, x64, ARMv7 |
+| 系统        | 构建目标                                       |
+| ----------- | ---------------------------------------------- |
+| Windows     | x64, x86, ARM64 (MSVC)                         |
+| macOS       | x64, ARM64                                     |
+| Linux       | x64 / ARM64 (glibc, musl), LoongArch64 (glibc) |
+| OpenHarmony | ARM64, x64, ARMv7                              |
 
 ### OpenHarmony
 
