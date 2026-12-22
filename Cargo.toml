@@ -1,6 +1,5 @@
 
 [package]
-author = "nashaofu"
 edition = "2024"
 name = "node_screenshots"
 version = "0.0.0"
