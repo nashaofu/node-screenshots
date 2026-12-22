@@ -1,9 +1,9 @@
 
 [package]
-authors = ["LongYinan <lynweklm@gmail.com>"]
-edition = "2021"
+author = "nashaofu"
+edition = "2024"
 name = "node_screenshots"
-version = "0.1.0"
+version = "0.0.0"
 
 [lib]
 crate-type = ["cdylib"]

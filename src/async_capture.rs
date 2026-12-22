@@ -1,9 +1,9 @@
 use napi::{
-  bindgen_prelude::{Error, Result},
   Env, Task,
+  bindgen_prelude::{Error, Result},
 };
 use napi_derive::napi;
-use xcap::{image::RgbaImage, Monitor as XCapMonitor, Window as XCapWindow};
+use xcap::{Monitor as XCapMonitor, Window as XCapWindow, image::RgbaImage};
 
 use crate::Image;
 
