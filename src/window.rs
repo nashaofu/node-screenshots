@@ -2,7 +2,7 @@ use napi::bindgen_prelude::{AsyncTask, Error, Result};
 use napi_derive::napi;
 use xcap::Window as XCapWindow;
 
-use crate::{async_capture::AsyncCapture, Image, Monitor};
+use crate::{Image, Monitor, async_capture::AsyncCapture};
 
 #[napi]
 #[derive(Debug, Clone)]

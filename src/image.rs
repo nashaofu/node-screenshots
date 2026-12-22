@@ -1,11 +1,11 @@
 use napi::{
-  bindgen_prelude::{AsyncTask, Buffer},
   Env, Error, Result, Task,
+  bindgen_prelude::{AsyncTask, Buffer},
 };
 use napi_derive::napi;
 use xcap::image::{
-  codecs::{bmp::BmpEncoder, jpeg::JpegEncoder, png::PngEncoder},
   DynamicImage, RgbaImage,
+  codecs::{bmp::BmpEncoder, jpeg::JpegEncoder, png::PngEncoder},
 };
 
 fn bytes_to_buffer(_env: Env, bytes: Vec<u8>, _copy_output_data: Option<bool>) -> Result<Buffer> {
