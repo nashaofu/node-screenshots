@@ -11,7 +11,7 @@ crate-type = ["cdylib"]
 [dependencies]
 napi = "3.17.0"
 napi-derive = "3.8.0"
-xcap = { version = "0.10.1", features = ["image"] }
+xcap = { version = "0.11.0", features = ["image"] }
 
 [target.'cfg(target_env = "ohos")'.dependencies]
 napi = { version = "3.17.0", features = ["dyn-symbols"] }
